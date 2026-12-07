@@ -1,0 +1,37 @@
+name: Build CoreELEC for E900V22C
+
+on:
+  workflow_dispatch:
+
+env:
+  TZ: Asia/Shanghai
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@main
+
+      - name: Initialize environment
+        run: |
+          sudo -E apt-get -qq update -y
+          sudo -E apt-get -qq install -y squashfs-tools
+          echo "FILE_DATE=$(date +"%Y%m%d")" >> $GITHUB_ENV
+
+      - name: Compile the image
+        run: |
+          sudo -E bash build.sh
+
+      - name: Upload image to release
+        run: |
+          tag="CoreELEC_E900V22C_${{ env.FILE_DATE }}"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --notes "" 2>/dev/null || true
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber *.img.gz
+
+      - name: Delete old releases
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[] | .tagName | select(test("E900V22C"))' | tail -n +2 | while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes; done
